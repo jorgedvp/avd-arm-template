@@ -1,0 +1,761 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2021-09-09/uiFormDefinition.schema.json",
+	"view": {
+		"kind": "Form",
+		"properties": {
+			"title": "🚀 Despliegue de Azure Virtual Desktop - Cliente",
+			"steps": [
+				{
+					"name": "basics",
+					"label": "1️⃣ Información Básica",
+					"elements": [
+						{
+							"name": "infoPreReq",
+							"type": "Microsoft.Common.InfoBox",
+							"visible": true,
+							"options": {
+								"text": "⚠️ PREREQUISITOS REQUERIDOS\n\n• Active Directory Domain Services (AD DS) operacional\n• Azure AD Connect sincronizando usuarios\n• Permisos Owner/Contributor en Subscription\n• Conectividad VPN/ExpressRoute a on-premises\n\nVerifique que cumple con todos los prerequisitos antes de continuar.",
+								"style": "Warning"
+							}
+						},
+						{
+							"name": "infoPreReqCheckbox",
+							"type": "Microsoft.Common.CheckBox",
+							"visible": true,
+							"label": "✅ Confirmo que he leído y cumplido con todos los prerequisitos",
+							"toolTip": "Debe cumplir con todos los prerequisitos para un despliegue exitoso",
+							"constraints": {
+								"required": true,
+								"validationMessage": "Debe confirmar que cumple con los prerequisitos"
+							}
+						},
+						{
+							"name": "resourceScope",
+							"type": "Microsoft.Common.ResourceScope",
+							"location": {
+								"resourceTypes": [
+									"Microsoft.DesktopVirtualization/workspaces"
+								],
+								"label": "Región para AVD Management Plane",
+								"toolTip": "Seleccione la región donde se desplegarán los recursos de administración de AVD (Workspace, Host Pool). Los Session Hosts pueden estar en otra región."
+							}
+						},
+						{
+							"name": "deploymentSpecs",
+							"type": "Microsoft.Common.Section",
+							"visible": true,
+							"label": "Especificaciones del Despliegue",
+							"elements": [
+								{
+									"name": "deploymentPrefix",
+									"type": "Microsoft.Common.TextBox",
+									"label": "Prefijo de Recursos",
+									"defaultValue": "AVD1",
+									"toolTip": "Prefijo de 2-4 caracteres para nombrar recursos (ej: AVD1, PROD, DEV)",
+									"placeholder": "AVD1",
+									"constraints": {
+										"required": true,
+										"regex": "^[a-zA-Z0-9]{2,4}$",
+										"validationMessage": "El prefijo debe tener 2-4 caracteres alfanuméricos"
+									}
+								},
+								{
+									"name": "deploymentEnvironment",
+									"type": "Microsoft.Common.DropDown",
+									"label": "Ambiente",
+									"defaultValue": "Prod",
+									"toolTip": "Seleccione el tipo de ambiente a desplegar",
+									"constraints": {
+										"required": true,
+										"allowedValues": [
+											{
+												"label": "Producción",
+												"value": "Prod"
+											},
+											{
+												"label": "Pruebas/Test",
+												"value": "Test"
+											},
+											{
+												"label": "Desarrollo",
+												"value": "Dev"
+											}
+										]
+									}
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "identity",
+					"label": "2️⃣ Identidad y Dominio",
+					"elements": [
+						{
+							"name": "infoIdentity",
+							"type": "Microsoft.Common.InfoBox",
+							"visible": true,
+							"options": {
+								"text": "Configuración del proveedor de identidad y dominio de Active Directory. Esta información es CRÍTICA para el funcionamiento de AVD.",
+								"style": "Info"
+							}
+						},
+						{
+							"name": "identitySection",
+							"type": "Microsoft.Common.Section",
+							"label": "Proveedor de Identidad",
+							"elements": [
+								{
+									"name": "avdIdentityServiceProvider",
+									"type": "Microsoft.Common.DropDown",
+									"label": "Servicio de Identidad",
+									"defaultValue": "ADDS",
+									"toolTip": "Seleccione el proveedor de identidad para AVD",
+									"constraints": {
+										"required": true,
+										"allowedValues": [
+											{
+												"label": "Active Directory Domain Services (AD DS) - On-premises",
+												"description": "Dominio on-premises con Azure AD Connect",
+												"value": "ADDS"
+											},
+											{
+												"label": "Azure AD Domain Services (Azure AD DS)",
+												"description": "Servicio de dominio administrado en Azure",
+												"value": "EntraDS"
+											},
+											{
+												"label": "Azure AD (Entra ID) únicamente",
+												"description": "Solo para ambientes cloud-only sin dominio",
+												"value": "EntraID"
+											}
+										]
+									}
+								}
+							]
+						},
+						{
+							"name": "domainSection",
+							"type": "Microsoft.Common.Section",
+							"label": "Configuración de Dominio",
+							"visible": "[equals(steps('identity').identitySection.avdIdentityServiceProvider, 'ADDS')]",
+							"elements": [
+								{
+									"name": "avdDomainName",
+									"type": "Microsoft.Common.TextBox",
+									"label": "Nombre del Dominio (FQDN)",
+									"defaultValue": "contoso.com",
+									"placeholder": "ejemplo: contoso.com",
+									"toolTip": "Nombre completo del dominio de Active Directory (FQDN)",
+									"constraints": {
+										"required": true,
+										"regex": "^[a-zA-Z0-9]+(\\.[a-zA-Z0-9]+)+$",
+										"validationMessage": "Ingrese un FQDN válido (ej: contoso.com)"
+									}
+								},
+								{
+									"name": "avdOuPath",
+									"type": "Microsoft.Common.TextBox",
+									"label": "OU Path para Session Hosts",
+									"defaultValue": "OU=AVD,OU=Computers,DC=contoso,DC=com",
+									"placeholder": "OU=AVD,OU=Computers,DC=contoso,DC=com",
+									"toolTip": "Ruta completa de la Organizational Unit donde se crearán los Session Hosts",
+									"constraints": {
+										"required": true,
+										"regex": "^(OU|CN)=.*,DC=.*",
+										"validationMessage": "Debe ser una ruta OU válida"
+									}
+								},
+								{
+									"name": "avdDomainJoinUserName",
+									"type": "Microsoft.Common.TextBox",
+									"label": "Usuario para Domain Join",
+									"defaultValue": "avdjoiner@contoso.com",
+									"placeholder": "usuario@dominio.com",
+									"toolTip": "Usuario con permisos para unir equipos al dominio",
+									"constraints": {
+										"required": true,
+										"regex": "^[^@]+@[^@]+\\.[^@]+$",
+										"validationMessage": "Ingrese un email válido"
+									}
+								},
+								{
+									"name": "avdDomainJoinUserPassword",
+									"type": "Microsoft.Common.PasswordBox",
+									"label": {
+										"password": "Contraseña Domain Join",
+										"confirmPassword": "Confirmar Contraseña"
+									},
+									"toolTip": "Contraseña del usuario de Domain Join (se almacenará en Key Vault)",
+									"constraints": {
+										"required": true,
+										"regex": "^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[!@#$%^&*]).{12,}$",
+										"validationMessage": "Mínimo 12 caracteres, con mayúsculas, minúsculas, números y símbolos"
+									},
+									"options": {
+										"hideConfirmation": false
+									}
+								}
+							]
+						},
+						{
+							"name": "vmCredentials",
+							"type": "Microsoft.Common.Section",
+							"label": "Credenciales de Administrador Local",
+							"elements": [
+								{
+									"name": "avdVmLocalUserName",
+									"type": "Microsoft.Common.TextBox",
+									"label": "Usuario Administrador Local",
+									"defaultValue": "avdadmin",
+									"placeholder": "avdadmin",
+									"toolTip": "Nombre de usuario del administrador local de los Session Hosts",
+									"constraints": {
+										"required": true,
+										"regex": "^[a-zA-Z][a-zA-Z0-9]{3,19}$",
+										"validationMessage": "4-20 caracteres, empezar con letra"
+									}
+								},
+								{
+									"name": "avdVmLocalUserPassword",
+									"type": "Microsoft.Common.PasswordBox",
+									"label": {
+										"password": "Contraseña Administrador Local",
+										"confirmPassword": "Confirmar Contraseña"
+									},
+									"toolTip": "Contraseña del administrador local (se almacenará en Key Vault)",
+									"constraints": {
+										"required": true,
+										"regex": "^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[!@#$%^&*]).{12,}$",
+										"validationMessage": "Mínimo 12 caracteres con mayúsculas, minúsculas, números y símbolos"
+									},
+									"options": {
+										"hideConfirmation": false
+									}
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "networking",
+					"label": "3️⃣ Configuración de Red",
+					"elements": [
+						{
+							"name": "infoNetworking",
+							"type": "Microsoft.Common.InfoBox",
+							"visible": true,
+							"options": {
+								"text": "💡 IMPORTANTE: Configure la red virtual y conectividad. Asegúrese de no usar rangos IP que se solapen con su red on-premises.",
+								"style": "Info"
+							}
+						},
+						{
+							"name": "vnetConfig",
+							"type": "Microsoft.Common.Section",
+							"label": "Virtual Network",
+							"elements": [
+								{
+									"name": "avdVnetworkResourceGroupName",
+									"type": "Microsoft.Common.TextBox",
+									"label": "Nombre del Resource Group para VNet",
+									"defaultValue": "rg-avd-network",
+									"placeholder": "rg-avd-network",
+									"toolTip": "Nombre del resource group que contendrá la virtual network",
+									"constraints": {
+										"required": true
+									}
+								},
+								{
+									"name": "avdVnetworkName",
+									"type": "Microsoft.Common.TextBox",
+									"label": "Nombre de la Virtual Network",
+									"defaultValue": "vnet-avd-prod",
+									"placeholder": "vnet-avd-prod",
+									"toolTip": "Nombre de la virtual network para AVD",
+									"constraints": {
+										"required": true,
+										"regex": "^[a-zA-Z0-9][a-zA-Z0-9-]{1,62}[a-zA-Z0-9]$",
+										"validationMessage": "Nombre válido de VNet (2-64 caracteres)"
+									}
+								},
+								{
+									"name": "avdVnetworkAddressPrefixes",
+									"type": "Microsoft.Common.TextBox",
+									"label": "Address Space de la VNet",
+									"defaultValue": "10.20.0.0/16",
+									"placeholder": "10.20.0.0/16",
+									"toolTip": "Rango de direcciones IP para la VNet (CIDR notation). Ejemplo: 10.20.0.0/16",
+									"constraints": {
+										"required": true,
+										"regex": "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$",
+										"validationMessage": "Ingrese un CIDR válido (ej: 10.20.0.0/16)"
+									}
+								},
+								{
+									"name": "avdVnetworkSubnetAddressPrefix",
+									"type": "Microsoft.Common.TextBox",
+									"label": "Subnet para Session Hosts",
+									"defaultValue": "10.20.1.0/24",
+									"placeholder": "10.20.1.0/24",
+									"toolTip": "Subnet donde se desplegarán los Session Hosts. Recomendación: mínimo /24 (254 IPs)",
+									"constraints": {
+										"required": true,
+										"regex": "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$",
+										"validationMessage": "Ingrese un CIDR válido (ej: 10.20.1.0/24)"
+									}
+								}
+							]
+						},
+						{
+							"name": "privateDns",
+							"type": "Microsoft.Common.Section",
+							"label": "DNS Privado",
+							"elements": [
+								{
+									"name": "createPrivateDnsZones",
+									"type": "Microsoft.Common.CheckBox",
+									"label": "Crear Private DNS Zones para Azure Files",
+									"toolTip": "Crea zonas DNS privadas para acceso seguro a Storage Account",
+									"defaultValue": true
+								},
+								{
+									"name": "vnetPrivateDnsZoneResourceGroupId",
+									"type": "Microsoft.Common.TextBox",
+									"label": "Resource Group ID para Private DNS Zones",
+									"defaultValue": "",
+									"placeholder": "/subscriptions/{sub-id}/resourceGroups/rg-private-dns",
+									"toolTip": "Resource ID completo del resource group para Private DNS Zones (dejar vacío para crear nuevo)",
+									"visible": "[steps('networking').privateDns.createPrivateDnsZones]",
+									"constraints": {
+										"required": false
+									}
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "hostpool",
+					"label": "4️⃣ Host Pools y Workspaces",
+					"elements": [
+						{
+							"name": "infoHostPool",
+							"type": "Microsoft.Common.InfoBox",
+							"visible": true,
+							"options": {
+								"text": "Configure los Host Pools y Workspaces para sus usuarios. Puede crear múltiples Host Pools para diferentes perfiles de usuarios.",
+								"style": "Info"
+							}
+						},
+						{
+							"name": "hostPoolConfig",
+							"type": "Microsoft.Common.Section",
+							"label": "Configuración de Host Pool",
+							"elements": [
+								{
+									"name": "avdDeploySessionHostsCount",
+									"type": "Microsoft.Common.Slider",
+									"min": 1,
+									"max": 50,
+									"label": "Cantidad de Session Hosts",
+									"subLabel": "VMs",
+									"defaultValue": 2,
+									"toolTip": "Número de Session Hosts a desplegar",
+									"constraints": {
+										"required": true
+									}
+								},
+								{
+									"name": "avdHostPoolType",
+									"type": "Microsoft.Common.OptionsGroup",
+									"label": "Tipo de Host Pool",
+									"defaultValue": "Pooled",
+									"toolTip": "Pooled = Múltiples usuarios por VM (más económico) | Personal = 1 usuario por VM",
+									"constraints": {
+										"required": true,
+										"allowedValues": [
+											{
+												"label": "Pooled (Compartido)",
+												"value": "Pooled"
+											},
+											{
+												"label": "Personal (Dedicado)",
+												"value": "Personal"
+											}
+										]
+									}
+								},
+								{
+									"name": "avdPersonalAssignType",
+									"type": "Microsoft.Common.OptionsGroup",
+									"label": "Tipo de Asignación Personal",
+									"defaultValue": "Automatic",
+									"visible": "[equals(steps('hostpool').hostPoolConfig.avdHostPoolType, 'Personal')]",
+									"toolTip": "Automatic = AVD asigna automáticamente | Direct = Asignación manual por administrador",
+									"constraints": {
+										"required": true,
+										"allowedValues": [
+											{
+												"label": "Automática",
+												"value": "Automatic"
+											},
+											{
+												"label": "Directa (Manual)",
+												"value": "Direct"
+											}
+										]
+									}
+								},
+								{
+									"name": "avdHostPoolLoadBalancerType",
+									"type": "Microsoft.Common.OptionsGroup",
+									"label": "Algoritmo de Load Balancing",
+									"defaultValue": "BreadthFirst",
+									"visible": "[equals(steps('hostpool').hostPoolConfig.avdHostPoolType, 'Pooled')]",
+									"toolTip": "BreadthFirst = Distribuir usuarios uniformemente | DepthFirst = Llenar VMs una por una",
+									"constraints": {
+										"required": true,
+										"allowedValues": [
+											{
+												"label": "Breadth-First (Distribución uniforme)",
+												"value": "BreadthFirst"
+											},
+											{
+												"label": "Depth-First (Llenar secuencialmente)",
+												"value": "DepthFirst"
+											}
+										]
+									}
+								},
+								{
+									"name": "avdHostPoolMaxSessionLimit",
+									"type": "Microsoft.Common.Slider",
+									"min": 1,
+									"max": 50,
+									"label": "Límite Máximo de Sesiones por Host",
+									"subLabel": "sesiones",
+									"defaultValue": 10,
+									"visible": "[equals(steps('hostpool').hostPoolConfig.avdHostPoolType, 'Pooled')]",
+									"toolTip": "Número máximo de usuarios concurrentes por Session Host",
+									"constraints": {
+										"required": true
+									}
+								}
+							]
+						},
+						{
+							"name": "workspaceConfig",
+							"type": "Microsoft.Common.Section",
+							"label": "Workspace",
+							"elements": [
+								{
+									"name": "avdWorkSpaceFriendlyName",
+									"type": "Microsoft.Common.TextBox",
+									"label": "Nombre Amigable del Workspace",
+									"defaultValue": "Escritorios AVD - Producción",
+									"placeholder": "Escritorios AVD - Producción",
+									"toolTip": "Nombre que verán los usuarios al conectarse",
+									"constraints": {
+										"required": true
+									}
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "sessionhosts",
+					"label": "5️⃣ Session Hosts (VMs)",
+					"elements": [
+						{
+							"name": "infoSessionHosts",
+							"type": "Microsoft.Common.InfoBox",
+							"visible": true,
+							"options": {
+								"text": "Configure las máquinas virtuales (Session Hosts) que ejecutarán las sesiones de usuario. Seleccione el tamaño según la carga de trabajo.",
+								"style": "Info"
+							}
+						},
+						{
+							"name": "vmSizing",
+							"type": "Microsoft.Common.Section",
+							"label": "Dimensionamiento de VMs",
+							"elements": [
+								{
+									"name": "avdSessionHostLocation",
+									"type": "Microsoft.Common.DropDown",
+									"label": "Región para Session Hosts",
+									"defaultValue": "eastus",
+									"toolTip": "Región donde se desplegarán los Session Hosts (puede ser diferente al Management Plane)",
+									"constraints": {
+										"required": true,
+										"allowedValues": [
+											{ "label": "East US", "value": "eastus" },
+											{ "label": "East US 2", "value": "eastus2" },
+											{ "label": "West US", "value": "westus" },
+											{ "label": "West US 2", "value": "westus2" },
+											{ "label": "West US 3", "value": "westus3" },
+											{ "label": "Central US", "value": "centralus" },
+											{ "label": "North Europe", "value": "northeurope" },
+											{ "label": "West Europe", "value": "westeurope" },
+											{ "label": "Brazil South", "value": "brazilsouth" },
+											{ "label": "Southeast Asia", "value": "southeastasia" },
+											{ "label": "Japan East", "value": "japaneast" }
+										]
+									}
+								},
+								{
+									"name": "avdSessionHostsSize",
+									"type": "Microsoft.Common.DropDown",
+									"label": "Tamaño de VM",
+									"defaultValue": "Standard_D4s_v5",
+									"toolTip": "Seleccione el tamaño según usuarios concurrentes: Light (6-8 users)=D4s_v5 | Medium (4-6)=D8s_v5 | Heavy (2-4)=E8s_v5",
+									"constraints": {
+										"required": true,
+										"allowedValues": [
+											{
+												"label": "D4s_v5 (4vCPU, 16GB RAM) - Ligero: 6-8 usuarios",
+												"value": "Standard_D4s_v5"
+											},
+											{
+												"label": "D8s_v5 (8vCPU, 32GB RAM) - Medio: 4-6 usuarios",
+												"value": "Standard_D8s_v5"
+											},
+											{
+												"label": "D16s_v5 (16vCPU, 64GB RAM) - Intensivo: 3-5 usuarios",
+												"value": "Standard_D16s_v5"
+											},
+											{
+												"label": "E4s_v5 (4vCPU, 32GB RAM) - Memory optimized",
+												"value": "Standard_E4s_v5"
+											},
+											{
+												"label": "E8s_v5 (8vCPU, 64GB RAM) - CAD/Diseño: 2-4 usuarios",
+												"value": "Standard_E8s_v5"
+											}
+										]
+									}
+								},
+								{
+									"name": "avdSessionHostDiskType",
+									"type": "Microsoft.Common.OptionsGroup",
+									"label": "Tipo de Disco",
+									"defaultValue": "Premium_LRS",
+									"toolTip": "Premium SSD recomendado para mejor performance",
+									"constraints": {
+										"required": true,
+										"allowedValues": [
+											{
+												"label": "Premium SSD (Recomendado)",
+												"value": "Premium_LRS"
+											},
+											{
+												"label": "Standard SSD",
+												"value": "StandardSSD_LRS"
+											},
+											{
+												"label": "Standard HDD",
+												"value": "Standard_LRS"
+											}
+										]
+									}
+								}
+							]
+						},
+						{
+							"name": "osImage",
+							"type": "Microsoft.Common.Section",
+							"label": "Imagen del Sistema Operativo",
+							"elements": [
+								{
+									"name": "avdOsImage",
+									"type": "Microsoft.Common.OptionsGroup",
+									"label": "Sistema Operativo",
+									"defaultValue": "win11-22h2-avd",
+									"toolTip": "Seleccione la versión de Windows para los Session Hosts",
+									"constraints": {
+										"required": true,
+										"allowedValues": [
+											{
+												"label": "Windows 11 Enterprise Multi-Session 22H2 + Microsoft 365",
+												"value": "win11-22h2-avd-m365"
+											},
+											{
+												"label": "Windows 11 Enterprise Multi-Session 22H2",
+												"value": "win11-22h2-avd"
+											},
+											{
+												"label": "Windows 10 Enterprise Multi-Session 22H2 + Microsoft 365",
+												"value": "win10-22h2-avd-m365"
+											},
+											{
+												"label": "Windows 10 Enterprise Multi-Session 22H2",
+												"value": "win10-22h2-avd"
+											}
+										]
+									}
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "storage",
+					"label": "6️⃣ Storage (FSLogix)",
+					"elements": [
+						{
+							"name": "infoStorage",
+							"type": "Microsoft.Common.InfoBox",
+							"visible": true,
+							"options": {
+								"text": "Configure Azure Files para almacenar perfiles de usuario con FSLogix. Calcule: Usuarios × 30GB × 1.2 = Tamaño requerido",
+								"style": "Info"
+							}
+						},
+						{
+							"name": "storageConfig",
+							"type": "Microsoft.Common.Section",
+							"label": "Storage Account",
+							"elements": [
+								{
+									"name": "fslogixStorageSolution",
+									"type": "Microsoft.Common.OptionsGroup",
+									"label": "Solución de Storage",
+									"defaultValue": "AzureFilesStandard",
+									"toolTip": "Standard = Más económico | Premium = Mejor performance",
+									"constraints": {
+										"required": true,
+										"allowedValues": [
+											{
+												"label": "Azure Files Premium (Recomendado para Producción)",
+												"value": "AzureFilesPremium"
+											},
+											{
+												"label": "Azure Files Standard",
+												"value": "AzureFilesStandard"
+											}
+										]
+									}
+								},
+								{
+									"name": "fslogixFileShareQuotaSize",
+									"type": "Microsoft.Common.Slider",
+									"min": 100,
+									"max": 10000,
+									"label": "Tamaño del File Share (GB)",
+									"subLabel": "GB",
+									"defaultValue": 500,
+									"toolTip": "Calcule: (Usuarios × 30GB) × 1.2. Ejemplo: 10 usuarios = 360GB",
+									"constraints": {
+										"required": true
+									}
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "monitoring",
+					"label": "7️⃣ Monitoreo y Seguridad",
+					"elements": [
+						{
+							"name": "infoMonitoring",
+							"type": "Microsoft.Common.InfoBox",
+							"visible": true,
+							"options": {
+								"text": "Configure las opciones de monitoreo, logs y seguridad para su ambiente AVD.",
+								"style": "Info"
+							}
+						},
+						{
+							"name": "monitoringConfig",
+							"type": "Microsoft.Common.Section",
+							"label": "Log Analytics y Monitoreo",
+							"elements": [
+								{
+									"name": "deployMonitoring",
+									"type": "Microsoft.Common.CheckBox",
+									"label": "Habilitar Log Analytics Workspace",
+									"toolTip": "Recomendado para monitoreo y troubleshooting",
+									"defaultValue": true
+								},
+								{
+									"name": "dataCollectionRuleResourceId",
+									"type": "Microsoft.Common.TextBox",
+									"label": "Resource ID de Data Collection Rule (opcional)",
+									"defaultValue": "",
+									"placeholder": "/subscriptions/{sub}/resourceGroups/{rg}/providers/...",
+									"toolTip": "Resource ID de Data Collection Rule existente (dejar vacío para crear nuevo)",
+									"visible": "[steps('monitoring').monitoringConfig.deployMonitoring]",
+									"constraints": {
+										"required": false
+									}
+								}
+							]
+						},
+						{
+							"name": "securityConfig",
+							"type": "Microsoft.Common.Section",
+							"label": "Seguridad",
+							"elements": [
+								{
+									"name": "diskEncryptionKeyExpirationInDays",
+									"type": "Microsoft.Common.Slider",
+									"min": 30,
+									"max": 730,
+									"label": "Expiración de Claves de Cifrado (días)",
+									"subLabel": "días",
+									"defaultValue": 60,
+									"toolTip": "Días antes de que expiren las claves de cifrado de disco",
+									"constraints": {
+										"required": true
+									}
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		"outputs": {
+			"parameters": {
+				"deploymentPrefix": "[steps('basics').deploymentSpecs.deploymentPrefix]",
+				"deploymentEnvironment": "[steps('basics').deploymentSpecs.deploymentEnvironment]",
+				"diskEncryptionKeyExpirationInDays": "[steps('monitoring').securityConfig.diskEncryptionKeyExpirationInDays]",
+				"avdSessionHostLocation": "[steps('sessionhosts').vmSizing.avdSessionHostLocation]",
+				"avdManagementPlaneLocation": "[steps('basics').resourceScope.location.name]",
+				"avdWorkloadSubsId": "[steps('basics').resourceScope.subscription.subscriptionId]",
+				"avdVmLocalUserName": "[steps('identity').vmCredentials.avdVmLocalUserName]",
+				"avdVmLocalUserPassword": "[steps('identity').vmCredentials.avdVmLocalUserPassword]",
+				"avdIdentityServiceProvider": "[steps('identity').identitySection.avdIdentityServiceProvider]",
+				"avdDomainName": "[steps('identity').domainSection.avdDomainName]",
+				"avdOuPath": "[steps('identity').domainSection.avdOuPath]",
+				"avdDomainJoinUserName": "[steps('identity').domainSection.avdDomainJoinUserName]",
+				"avdDomainJoinUserPassword": "[steps('identity').domainSection.avdDomainJoinUserPassword]",
+				"avdVnetworkResourceGroupName": "[steps('networking').vnetConfig.avdVnetworkResourceGroupName]",
+				"avdVnetworkName": "[steps('networking').vnetConfig.avdVnetworkName]",
+				"avdVnetworkAddressPrefixes": "[steps('networking').vnetConfig.avdVnetworkAddressPrefixes]",
+				"avdVnetworkSubnetAddressPrefix": "[steps('networking').vnetConfig.avdVnetworkSubnetAddressPrefix]",
+				"createPrivateDnsZones": "[steps('networking').privateDns.createPrivateDnsZones]",
+				"vnetPrivateDnsZoneResourceGroupId": "[steps('networking').privateDns.vnetPrivateDnsZoneResourceGroupId]",
+				"avdDeploySessionHostsCount": "[steps('hostpool').hostPoolConfig.avdDeploySessionHostsCount]",
+				"avdHostPoolType": "[steps('hostpool').hostPoolConfig.avdHostPoolType]",
+				"avdPersonalAssignType": "[steps('hostpool').hostPoolConfig.avdPersonalAssignType]",
+				"avdHostPoolLoadBalancerType": "[steps('hostpool').hostPoolConfig.avdHostPoolLoadBalancerType]",
+				"avdHostPoolMaxSessionLimit": "[steps('hostpool').hostPoolConfig.avdHostPoolMaxSessionLimit]",
+				"avdWorkSpaceFriendlyName": "[steps('hostpool').workspaceConfig.avdWorkSpaceFriendlyName]",
+				"avdSessionHostsSize": "[steps('sessionhosts').vmSizing.avdSessionHostsSize]",
+				"avdSessionHostDiskType": "[steps('sessionhosts').vmSizing.avdSessionHostDiskType]",
+				"avdOsImage": "[steps('sessionhosts').osImage.avdOsImage]",
+				"fslogixStorageSolution": "[steps('storage').storageConfig.fslogixStorageSolution]",
+				"fslogixFileShareQuotaSize": "[steps('storage').storageConfig.fslogixFileShareQuotaSize]",
+				"deployMonitoring": "[steps('monitoring').monitoringConfig.deployMonitoring]",
+				"dataCollectionRuleResourceId": "[steps('monitoring').monitoringConfig.dataCollectionRuleResourceId]"
+			},
+			"kind": "Subscription",
+			"location": "[steps('basics').resourceScope.location.name]",
+			"subscriptionId": "[steps('basics').resourceScope.subscription.subscriptionId]"
+		}
+	}
+}
