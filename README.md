@@ -1,8 +1,8 @@
 # 🚀 Azure Virtual Desktop - ARM Template Deployment
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#blade/Microsoft_Azure_CreateUIDef/CustomDeploymentBlade/uri/TU-URL-ENCODED-ARM/uiFormDefinitionUri/TU-URL-ENCODED-UI)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#blade/Microsoft_Azure_CreateUIDef/CustomDeploymentBlade/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fjorgedvp%2Favd-arm-template%2Fmain%2Farmtemplate.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fjorgedvp%2Favd-arm-template%2Fmain%2Fportal-ui-cliente.json)
 
-> **Nota**: Reemplaza los URLs después de subir los archivos a tu repositorio
+> **🎯 Haz clic en el botón azul para desplegar AVD con interfaz en español y valores de ejemplo**
 
 ## 📋 Descripción
 
